@@ -1,27 +1,43 @@
--- Merge the monthly raw data from Jan to Dec 2024 into a single table named cyclistic data
+-- Cyclistic 2024 trip data
+-- SQL dialect: Google BigQuery Standard SQL
+-- Assumes the 12 monthly source tables are already loaded into
+-- the 2024_divvy_trip_data dataset with matching column structures.
+--
+-- UNION ALL preserves every source row. Data-quality checks and
+-- deduplication are handled separately in the cleaning workflow.
 
-CREATE TABLE `2024_divvy_trip_data.cyclistic_data` AS (
-  SELECT * FROM `202401-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202402-divvy-tripdata ` 
-  UNION ALL
-  SELECT * FROM `202403-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202404-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202405-divvy-tripdata ` 
-  UNION ALL
-  SELECT * FROM `202406-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202407-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202408-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202409-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202410-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202411-divvy-tripdata` 
-  UNION ALL
-  SELECT * FROM `202412-divvy-tripdata `
-  );
+CREATE OR REPLACE TABLE `2024_divvy_trip_data.cyclistic_data_raw` AS
+SELECT *, '2024-01' AS source_month FROM `2024_divvy_trip_data.202401-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-02' AS source_month FROM `2024_divvy_trip_data.202402-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-03' AS source_month FROM `2024_divvy_trip_data.202403-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-04' AS source_month FROM `2024_divvy_trip_data.202404-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-05' AS source_month FROM `2024_divvy_trip_data.202405-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-06' AS source_month FROM `2024_divvy_trip_data.202406-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-07' AS source_month FROM `2024_divvy_trip_data.202407-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-08' AS source_month FROM `2024_divvy_trip_data.202408-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-09' AS source_month FROM `2024_divvy_trip_data.202409-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-10' AS source_month FROM `2024_divvy_trip_data.202410-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-11' AS source_month FROM `2024_divvy_trip_data.202411-divvy-tripdata`
+UNION ALL
+SELECT *, '2024-12' AS source_month FROM `2024_divvy_trip_data.202412-divvy-tripdata`;
+
+-- Validate the combined period before proceeding.
+SELECT
+  source_month,
+  COUNT(*) AS row_count,
+  COUNT(DISTINCT ride_id) AS distinct_ride_ids,
+  MIN(started_at) AS first_started_at,
+  MAX(started_at) AS last_started_at
+FROM `2024_divvy_trip_data.cyclistic_data_raw`
+GROUP BY source_month
+ORDER BY source_month;
