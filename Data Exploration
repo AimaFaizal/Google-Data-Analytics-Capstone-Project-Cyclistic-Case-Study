@@ -1,88 +1,100 @@
-# Identifying the number of null values in each column
-SELECT COUNT(*) - COUNT(ride_id) ride_id,
- COUNT(*) - COUNT(rideable_type) rideable_type,
- COUNT(*) - COUNT(started_at) started_at,
- COUNT(*) - COUNT(ended_at) ended_at,
- COUNT(*) - COUNT(start_station_name) start_station_name,
- COUNT(*) - COUNT(start_station_id) start_station_id,
- COUNT(*) - COUNT(end_station_name) end_station_name,
- COUNT(*) - COUNT(end_station_id) end_station_id,
- COUNT(*) - COUNT(start_lat) start_lat,
- COUNT(*) - COUNT(start_lng) start_lng,
- COUNT(*) - COUNT(end_lat) end_lat,
- COUNT(*) - COUNT(end_lng) end_lng,
- COUNT(*) - COUNT(member_casual) member_casual
-FROM `2022_divvy_trip_data.cyclistic_data`;
+-- Cyclistic 2024 exploratory analysis
+-- SQL dialect: Google BigQuery Standard SQL
+-- Run after creating cyclistic_data_clean.
 
-# Count total number of unique ride IDs
-SELECT COUNT(DISTINCT ride_id) AS unique_rides
-FROM 2022_divvy_trip_data.cyclistic_data;
+-- 1. Dataset coverage and ride volume.
+SELECT
+  EXTRACT(YEAR FROM started_at) AS ride_year,
+  COUNT(*) AS total_rides,
+  COUNT(DISTINCT ride_id) AS unique_rides,
+  MIN(started_at) AS first_ride,
+  MAX(started_at) AS last_ride
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY ride_year;
 
-# Count of each rideable_type (e.g., classic_bike, electric_bike, docked_bike)
+-- 2. Missing-value profile for fields used in station analysis.
+SELECT
+  COUNTIF(start_station_name IS NULL) AS missing_start_station_name,
+  COUNTIF(start_station_id IS NULL) AS missing_start_station_id,
+  COUNTIF(end_station_name IS NULL) AS missing_end_station_name,
+  COUNTIF(end_station_id IS NULL) AS missing_end_station_id,
+  COUNTIF(start_lat IS NULL OR start_lng IS NULL) AS missing_start_coordinates,
+  COUNTIF(end_lat IS NULL OR end_lng IS NULL) AS missing_end_coordinates
+FROM `2024_divvy_trip_data.cyclistic_data_clean`;
+
+-- 3. Ride volume by rider type.
+SELECT member_casual, COUNT(*) AS total_rides
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY member_casual
+ORDER BY total_rides DESC;
+
+-- 4. Rideable type distribution.
 SELECT rideable_type, COUNT(*) AS total_rides
-FROM 2022_divvy_trip_data.cyclistic_data
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
 GROUP BY rideable_type
 ORDER BY total_rides DESC;
 
-# Extract and group by month
-SELECT 
+-- 5. Rideable type by rider type.
+SELECT member_casual, rideable_type, COUNT(*) AS total_rides
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY member_casual, rideable_type
+ORDER BY member_casual, total_rides DESC;
+
+-- 6. Monthly ride volume.
+SELECT
   EXTRACT(MONTH FROM started_at) AS ride_month,
   COUNT(*) AS total_rides
-FROM 2022_divvy_trip_data.cyclistic_data
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
 GROUP BY ride_month
 ORDER BY ride_month;
 
-# Calculate ride duration in minutes
-SELECT 
-  AVG(TIMESTAMPDIFF(MINUTE, started_at, ended_at)) AS avg_duration_min
-FROM 2022_divvy_trip_data.cyclistic_data;
+-- 7. Day-of-week pattern.
+SELECT
+  EXTRACT(DAYOFWEEK FROM started_at) AS day_number_sunday_1,
+  FORMAT_TIMESTAMP('%A', started_at) AS day_of_week,
+  COUNT(*) AS total_rides
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY day_number_sunday_1, day_of_week
+ORDER BY day_number_sunday_1;
 
-# Most frequently used start stations
+-- 8. Hour-of-day pattern.
+SELECT
+  EXTRACT(HOUR FROM started_at) AS ride_hour,
+  COUNT(*) AS total_rides
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY ride_hour
+ORDER BY ride_hour;
+
+-- 9. Average and median ride duration by rider type.
+SELECT
+  member_casual,
+  ROUND(AVG(ride_duration_minutes), 2) AS mean_duration_minutes,
+  APPROX_QUANTILES(ride_duration_minutes, 100)[OFFSET(50)] AS median_duration_minutes
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY member_casual;
+
+-- 10. Top start stations (records with station names only).
 SELECT start_station_name, COUNT(*) AS ride_count
-FROM 2022_divvy_trip_data.cyclistic_data
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+WHERE start_station_name IS NOT NULL
 GROUP BY start_station_name
 ORDER BY ride_count DESC
 LIMIT 10;
 
-# Most popular destination stations
+-- 11. Top end stations (records with station names only).
 SELECT end_station_name, COUNT(*) AS ride_count
-FROM 2022_divvy_trip_data.cyclistic_data
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+WHERE end_station_name IS NOT NULL
 GROUP BY end_station_name
 ORDER BY ride_count DESC
 LIMIT 10;
 
-# Min and max of start location coordinates
-SELECT 
-  MIN(start_lat) AS min_start_lat,
-  MAX(start_lat) AS max_start_lat,
-  MIN(start_lng) AS min_start_lng,
-  MAX(start_lng) AS max_start_lng
-FROM 2022_divvy_trip_data.cyclistic_data;
-
-
-# Min and max of end location coordinates
-SELECT 
-  MIN(end_lat) AS min_end_lat,
-  MAX(end_lat) AS max_end_lat,
-  MIN(end_lng) AS min_end_lng,
-  MAX(end_lng) AS max_end_lng
-FROM 2022_divvy_trip_data.cyclistic_data;
-
-
-# How many rides by member vs casual users
-SELECT member_casual, COUNT(*) AS total_rides
-FROM 2022_divvy_trip_data.cyclistic_data
-GROUP BY member_casual;
-
-
-# See which user type prefers which rideable type
-SELECT member_casual, rideable_type, COUNT(*) AS total_rides
-FROM 2022_divvy_trip_data.cyclistic_data
-GROUP BY member_casual, rideable_type
-ORDER BY total_rides DESC;
-
-
-
-
-
-
+-- 12. Ride volume by day and rider type.
+SELECT
+  FORMAT_TIMESTAMP('%A', started_at) AS day_of_week,
+  EXTRACT(DAYOFWEEK FROM started_at) AS day_number_sunday_1,
+  member_casual,
+  COUNT(*) AS ride_count
+FROM `2024_divvy_trip_data.cyclistic_data_clean`
+GROUP BY day_of_week, day_number_sunday_1, member_casual
+ORDER BY day_number_sunday_1, member_casual;
